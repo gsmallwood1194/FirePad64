@@ -39,22 +39,31 @@ jobs:
           # Android requires a string resource for the accessibility description.
           xml = main / 'res/xml/firepad_accessibility.xml'
           data = xml.read_text()
+          # Accept either quote style, replace every description, and verify the XML.
           data, count = re.subn(
-              r'android:description="[^"]*"',
+              r"""android:description\s*=\s*(['"])[^'"]*\1""",
               'android:description="@string/firepad_accessibility_description"',
-              data,
-              count=1
+              data
           )
-          if count != 1:
+          if count == 0 and '@string/firepad_accessibility_description' not in data:
               raise SystemExit('Could not locate accessibility service description attribute')
+          if re.search(r"""android:description\s*=\s*["'][^@]""", data):
+              raise SystemExit('Accessibility description remains a literal string')
+          xml.write_text(data)
+
           values = main / 'res/values'
           values.mkdir(parents=True, exist_ok=True)
-          (values / 'strings.xml').write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\n'
-              '<resources>\n'
-              '  <string name="firepad_accessibility_description">Sends FirePad 64 button touches to the RetroArch on-screen overlay. It does not read screen contents or collect accessibility events.</string>\n'
-              '</resources>\n'
-          )
+          strings = values / 'strings.xml'
+          entry = '  <string name="firepad_accessibility_description">Sends FirePad 64 button touches to the RetroArch on-screen overlay. It does not read screen contents or collect accessibility events.</string>'
+          if strings.exists():
+              existing = strings.read_text()
+              if 'name="firepad_accessibility_description"' not in existing:
+                  updated = re.sub(r'</resources>\s*$', entry + '\n</resources>\n', existing)
+                  if updated == existing:
+                      raise SystemExit('Could not safely add accessibility description to existing strings.xml')
+                  strings.write_text(updated)
+          else:
+              strings.write_text('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n' + entry + '\n</resources>\n')
 
           # NanoHTTPD 2.3.1 exposes these types as nested classes of NanoWSD.
           source = root / 'app/src/main/java/com/firepad64/receiver/ControllerServer.kt'

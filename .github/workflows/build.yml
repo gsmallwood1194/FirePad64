@@ -43,6 +43,21 @@ jobs:
           values.mkdir(parents=True, exist_ok=True)
           (values / 'strings.xml').write_text('''<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="firepad_accessibility_description">Sends FirePad 64 button touches to the RetroArch on-screen overlay. It does not read screen contents or collect accessibility events.</string>\n</resources>\n''')
           PY
+      - name: Align Java and Kotlin JVM targets
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          build = Path('unpack/FirePad64-iPhoneOnly/FireTV/app/build.gradle')
+          data = build.read_text()
+          data, count = re.subn(r'JavaVersion\\.VERSION_1_8', 'JavaVersion.VERSION_17', data)
+          if count == 0:
+              data, count = re.subn(r'VERSION_1_8', 'VERSION_17', data)
+          if count == 0:
+              raise SystemExit('Could not find Java 1.8 target in app/build.gradle; refusing to guess')
+          build.write_text(data)
+          print(f'Updated {count} Java target declaration(s) to JVM 17')
+          PY
       - name: Build receiver APK
         working-directory: unpack/FirePad64-iPhoneOnly/FireTV
         run: gradle --no-daemon assembleDebug

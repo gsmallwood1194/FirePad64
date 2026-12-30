@@ -47,7 +47,6 @@ jobs:
           )
           if count != 1:
               raise SystemExit('Could not locate accessibility service description attribute')
-          xml.write_text(data)
           values = main / 'res/values'
           values.mkdir(parents=True, exist_ok=True)
           (values / 'strings.xml').write_text(
@@ -78,21 +77,22 @@ jobs:
           ]
           code = '\n'.join(lines) + '\n'
 
-          # In this API, frame type is obtained from getOpCode(); there is no isTextFrame().
-          code, replaced = re.subn(
-              r'([A-Za-z_]\w*)\.isTextFrame\s*\(\s*\)',
+          # Preserve negation when translating the old isTextFrame() API.
+          code, negated = re.subn(
+              r'!\s*([A-Za-z_]\w*)\.isTextFrame\s*(?:\(\s*\))?',
+              r'\1.getOpCode() != WebSocketFrame.OpCode.Text',
+              code
+          )
+          # Translate positive checks only after negated checks have been handled.
+          code, positive = re.subn(
+              r'([A-Za-z_]\w*)\.isTextFrame\s*(?:\(\s*\))?',
               r'\1.getOpCode() == WebSocketFrame.OpCode.Text',
               code
           )
-          if replaced == 0 and 'isTextFrame' in code:
-              code = re.sub(
-                  r'([A-Za-z_]\w*)\.isTextFrame\b',
-                  r'\1.getOpCode() == WebSocketFrame.OpCode.Text',
-                  code
-              )
           if 'isTextFrame' in code:
               raise SystemExit('Could not safely replace isTextFrame usage')
           source.write_text(code)
+          print(f'Applied NanoHTTPD fixes: {negated} negated and {positive} positive frame checks.')
 
           # Add the websocket module to the Android app's actual dependency block.
           gradle = root / 'app/build.gradle'
@@ -100,8 +100,6 @@ jobs:
           if 'nanohttpd-websocket' not in build:
               build += "\ndependencies {\n    implementation 'org.nanohttpd:nanohttpd-websocket:2.3.1'\n}\n"
               gradle.write_text(build)
-
-          print('Applied NanoHTTPD 2.3.1 nested-class/API fixes.')
           PY
       - name: Align Kotlin bytecode target with Java
         working-directory: unpack/FirePad64-iPhoneOnly/FireTV

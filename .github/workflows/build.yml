@@ -1,0 +1,47 @@
+name: Build FirePad 64 APK from iPhone upload
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'FirePad64-iPhoneOnly.zip'
+      - '.github/workflows/build.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source archive
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Unpack source archive
+        run: unzip -q FirePad64-iPhoneOnly.zip -d unpack
+      - name: Build receiver APK
+        working-directory: unpack/FirePad64-iPhoneOnly/FireTV
+        run: gradle --no-daemon assembleDebug
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FirePad64-Receiver-APK
+          path: unpack/FirePad64-iPhoneOnly/FireTV/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Publish APK release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: firepad64-latest
+          name: FirePad 64 latest build
+          body: FirePad 64 Fire TV receiver debug build. Experimental prototype for local Wi-Fi use.
+          files: unpack/FirePad64-iPhoneOnly/FireTV/app/build/outputs/apk/debug/app-debug.apk
+          overwrite_files: true
+          make_latest: true

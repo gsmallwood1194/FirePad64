@@ -50,9 +50,23 @@ jobs:
           nl -ba app/build.gradle
           echo '----- gradle.properties -----'
           if [ -f gradle.properties ]; then cat gradle.properties; fi
+      - name: Align Java and Kotlin JVM targets
+        working-directory: unpack/FirePad64-iPhoneOnly/FireTV
+        run: |
+          cat > jvm-target.init.gradle <<'EOF'
+          allprojects {
+              tasks.withType(org.gradle.api.tasks.compile.JavaCompile).configureEach {
+                  sourceCompatibility = '17'
+                  targetCompatibility = '17'
+              }
+              tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                  kotlinOptions.jvmTarget = '17'
+              }
+          }
+          EOF
       - name: Build receiver APK
         working-directory: unpack/FirePad64-iPhoneOnly/FireTV
-        run: gradle --no-daemon assembleDebug
+        run: gradle --init-script jvm-target.init.gradle --no-daemon assembleDebug
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

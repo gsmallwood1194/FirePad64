@@ -1,0 +1,17 @@
+name: FirePad64 source audit
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/source-audit.yml'
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect source archive
+        run: |
+          unzip -q FirePad64-iPhoneOnly.zip -d unpack
+          find unpack/FirePad64-iPhoneOnly -type f | sort
+          echo '--- SOURCE FILES ---'
+          find unpack/FirePad64-iPhoneOnly -type f \( -name '*.kt' -o -name '*.java' -o -name '*.html' -o -name '*.js' -o -name '*.json' -o -name '*.gradle' -o -name 'AndroidManifest.xml' \) -print -exec sed -n '1,260p' {} \;

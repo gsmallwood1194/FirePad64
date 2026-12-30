@@ -50,11 +50,16 @@ jobs:
           nl -ba app/build.gradle
           echo '----- gradle.properties -----'
           if [ -f gradle.properties ]; then cat gradle.properties; fi
-      - name: Align Java and Kotlin JVM targets
+      - name: Add NanoHTTPD WebSocket dependency and align JVM targets
         working-directory: unpack/FirePad64-iPhoneOnly/FireTV
         run: |
           cat > jvm-target.init.gradle <<'EOF'
           allprojects {
+              afterEvaluate {
+                  if (plugins.hasPlugin('com.android.application')) {
+                      dependencies.add('implementation', 'org.nanohttpd:nanohttpd-websocket:2.3.1')
+                  }
+              }
               tasks.configureEach { task ->
                   if (task.name == 'compileDebugKotlin') {
                       task.kotlinOptions.jvmTarget = '1.8'

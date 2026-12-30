@@ -1,4 +1,4 @@
-name: Build FirePad 64 APK from iPhone upload
+name: Build FirePad 64 receiver for iPhone and Android controllers
 
 on:
   workflow_dispatch:

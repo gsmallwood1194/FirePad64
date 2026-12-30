@@ -27,158 +27,87 @@ jobs:
           gradle-version: '8.9'
       - name: Unpack source archive
         run: unzip -q FirePad64-iPhoneOnly.zip -d unpack
-      - name: Fix accessibility service description resource
+      - name: Patch Android resources and NanoHTTPD WebSocket compatibility
         run: |
           python3 - <<'PY'
           from pathlib import Path
           import re
-          root = Path('unpack/FirePad64-iPhoneOnly/FireTV/app/src/main')
-          xml = root / 'res/xml/firepad_accessibility.xml'
+
+          root = Path('unpack/FirePad64-iPhoneOnly/FireTV')
+          main = root / 'app/src/main'
+
+          # Android requires a string resource for the accessibility description.
+          xml = main / 'res/xml/firepad_accessibility.xml'
           data = xml.read_text()
-          data, count = re.subn(r'android:description="[^"]*"', 'android:description="@string/firepad_accessibility_description"', data, count=1)
+          data, count = re.subn(
+              r'android:description="[^"]*"',
+              'android:description="@string/firepad_accessibility_description"',
+              data,
+              count=1
+          )
           if count != 1:
               raise SystemExit('Could not locate accessibility service description attribute')
           xml.write_text(data)
-          values = root / 'res/values'
+          values = main / 'res/values'
           values.mkdir(parents=True, exist_ok=True)
-          (values / 'strings.xml').write_text('''<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="firepad_accessibility_description">Sends FirePad 64 button touches to the RetroArch on-screen overlay. It does not read screen contents or collect accessibility events.</string>\n</resources>\n''')
-          PY
-      - name: Fix NanoHTTPD 2.3.1 WebSocket API usage
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          project = Path('unpack/FirePad64-iPhoneOnly/FireTV')
-          source = project / 'app/src/main/java/com/firepad64/receiver/ControllerServer.kt'
+          (values / 'strings.xml').write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n'
+              '<resources>\n'
+              '  <string name="firepad_accessibility_description">Sends FirePad 64 button touches to the RetroArch on-screen overlay. It does not read screen contents or collect accessibility events.</string>\n'
+              '</resources>\n'
+          )
+
+          # NanoHTTPD 2.3.1 exposes these types as nested classes of NanoWSD.
+          source = root / 'app/src/main/java/com/firepad64/receiver/ControllerServer.kt'
           code = source.read_text()
-          lines = code.splitlines()
-          kept = []
-          for line in lines:
-              if re.match(r'\s*import\s+.*\.WebSocket\s*      - name: Inspect Android Gradle configuration
-        working-directory: unpack/FirePad64-iPhoneOnly/FireTV
-        run: |
-          echo '----- app/build.gradle -----'
-          nl -ba app/build.gradle
-          echo '----- gradle.properties -----'
-          if [ -f gradle.properties ]; then cat gradle.properties; fi
-      - name: Add NanoHTTPD WebSocket dependency and align JVM targets
-        working-directory: unpack/FirePad64-iPhoneOnly/FireTV
-        run: |
-          cat > jvm-target.init.gradle <<'EOF'
-          allprojects {
-              afterEvaluate {
-                  if (plugins.hasPlugin('com.android.application')) {
-                      dependencies.add('implementation', 'org.nanohttpd:nanohttpd-websocket:2.3.1')
-                  }
-              }
-              tasks.configureEach { task ->
-                  if (task.name == 'compileDebugKotlin') {
-                      task.kotlinOptions.jvmTarget = '1.8'
-                  }
-              }
-          }
-          EOF
-      - name: Build receiver APK
-        working-directory: unpack/FirePad64-iPhoneOnly/FireTV
-        run: gradle --init-script jvm-target.init.gradle --no-daemon assembleDebug
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: FirePad64-Receiver-APK
-          path: unpack/FirePad64-iPhoneOnly/FireTV/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-      - name: Publish APK release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: firepad64-latest
-          name: FirePad 64 latest build
-          body: FirePad 64 Fire TV receiver debug build. Experimental prototype for local Wi-Fi use.
-          files: unpack/FirePad64-iPhoneOnly/FireTV/app/build/outputs/apk/debug/app-debug.apk
-          overwrite_files: true
-          make_latest: true
-, line):
+          lines = []
+          for line in code.splitlines():
+              if re.match(r'\s*import\s+.*\.WebSocket\s*$', line):
                   continue
-              if re.match(r'\s*import\s+.*\.WebSocketFrame\s*      - name: Inspect Android Gradle configuration
-        working-directory: unpack/FirePad64-iPhoneOnly/FireTV
-        run: |
-          echo '----- app/build.gradle -----'
-          nl -ba app/build.gradle
-          echo '----- gradle.properties -----'
-          if [ -f gradle.properties ]; then cat gradle.properties; fi
-      - name: Add NanoHTTPD WebSocket dependency and align JVM targets
-        working-directory: unpack/FirePad64-iPhoneOnly/FireTV
-        run: |
-          cat > jvm-target.init.gradle <<'EOF'
-          allprojects {
-              afterEvaluate {
-                  if (plugins.hasPlugin('com.android.application')) {
-                      dependencies.add('implementation', 'org.nanohttpd:nanohttpd-websocket:2.3.1')
-                  }
-              }
-              tasks.configureEach { task ->
-                  if (task.name == 'compileDebugKotlin') {
-                      task.kotlinOptions.jvmTarget = '1.8'
-                  }
-              }
-          }
-          EOF
-      - name: Build receiver APK
-        working-directory: unpack/FirePad64-iPhoneOnly/FireTV
-        run: gradle --init-script jvm-target.init.gradle --no-daemon assembleDebug
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: FirePad64-Receiver-APK
-          path: unpack/FirePad64-iPhoneOnly/FireTV/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
-      - name: Publish APK release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: firepad64-latest
-          name: FirePad 64 latest build
-          body: FirePad 64 Fire TV receiver debug build. Experimental prototype for local Wi-Fi use.
-          files: unpack/FirePad64-iPhoneOnly/FireTV/app/build/outputs/apk/debug/app-debug.apk
-          overwrite_files: true
-          make_latest: true
-, line):
+              if re.match(r'\s*import\s+.*\.WebSocketFrame\s*$', line):
                   continue
-              kept.append(line)
-          insert_at = max((i for i, line in enumerate(kept) if line.startswith('import ')), default=0) + 1
-          kept[insert_at:insert_at] = [
+              lines.append(line)
+
+          import_index = max(
+              (i for i, line in enumerate(lines) if line.startswith('import ')),
+              default=0
+          ) + 1
+          lines[import_index:import_index] = [
               'import fi.iki.elonen.NanoWSD.WebSocket',
               'import fi.iki.elonen.NanoWSD.WebSocketFrame'
           ]
-          code = '\\n'.join(kept) + '\\n'
-          code, count = re.subn(r'([A-Za-z_]\\w*)\\.isTextFrame\\s*\\(\\s*\\)', r'\\1.getOpCode() == WebSocketFrame.OpCode.Text', code)
-          if count == 0 and 'isTextFrame' in code:
-              code = re.sub(r'([A-Za-z_]\\w*)\\.isTextFrame\\b', r'\\1.getOpCode() == WebSocketFrame.OpCode.Text', code)
+          code = '\n'.join(lines) + '\n'
+
+          # In this API, frame type is obtained from getOpCode(); there is no isTextFrame().
+          code, replaced = re.subn(
+              r'([A-Za-z_]\w*)\.isTextFrame\s*\(\s*\)',
+              r'\1.getOpCode() == WebSocketFrame.OpCode.Text',
+              code
+          )
+          if replaced == 0 and 'isTextFrame' in code:
+              code = re.sub(
+                  r'([A-Za-z_]\w*)\.isTextFrame\b',
+                  r'\1.getOpCode() == WebSocketFrame.OpCode.Text',
+                  code
+              )
           if 'isTextFrame' in code:
               raise SystemExit('Could not safely replace isTextFrame usage')
           source.write_text(code)
-          gradle = project / 'app/build.gradle'
+
+          # Add the websocket module to the Android app's actual dependency block.
+          gradle = root / 'app/build.gradle'
           build = gradle.read_text()
           if 'nanohttpd-websocket' not in build:
-              build += "\\ndependencies { implementation 'org.nanohttpd:nanohttpd-websocket:2.3.1' }\\n"
+              build += "\ndependencies {\n    implementation 'org.nanohttpd:nanohttpd-websocket:2.3.1'\n}\n"
               gradle.write_text(build)
-          print('Patched NanoWSD nested imports and WebSocket text-frame check.')
+
+          print('Applied NanoHTTPD 2.3.1 nested-class/API fixes.')
           PY
-      - name: Inspect Android Gradle configuration
-        working-directory: unpack/FirePad64-iPhoneOnly/FireTV
-        run: |
-          echo '----- app/build.gradle -----'
-          nl -ba app/build.gradle
-          echo '----- gradle.properties -----'
-          if [ -f gradle.properties ]; then cat gradle.properties; fi
-      - name: Add NanoHTTPD WebSocket dependency and align JVM targets
+      - name: Align Kotlin bytecode target with Java
         working-directory: unpack/FirePad64-iPhoneOnly/FireTV
         run: |
           cat > jvm-target.init.gradle <<'EOF'
           allprojects {
-              afterEvaluate {
-                  if (plugins.hasPlugin('com.android.application')) {
-                      dependencies.add('implementation', 'org.nanohttpd:nanohttpd-websocket:2.3.1')
-                  }
-              }
               tasks.configureEach { task ->
                   if (task.name == 'compileDebugKotlin') {
                       task.kotlinOptions.jvmTarget = '1.8'

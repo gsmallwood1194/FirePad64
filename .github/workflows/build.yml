@@ -55,14 +55,8 @@ jobs:
         run: |
           cat > jvm-target.init.gradle <<'EOF'
           allprojects {
-              tasks.configureEach { task ->
-                  if (task.name == 'compileDebugJavaWithJavac') {
-                      task.sourceCompatibility = '17'
-                      task.targetCompatibility = '17'
-                  }
-                  if (task.name == 'compileDebugKotlin') {
-                      task.kotlinOptions.jvmTarget = '17'
-                  }
+              tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+                  kotlinOptions.jvmTarget = '1.8'
               }
           }
           EOF

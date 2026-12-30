@@ -1,0 +1,25 @@
+name: Inspect FirePad64 source archive
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/inspect.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack and inspect source
+        run: |
+          unzip -q FirePad64-iPhoneOnly.zip -d unpack
+          echo '=== FILE TREE ==='
+          find unpack/FirePad64-iPhoneOnly/FireTV/app/src/main -type f | sort
+          echo '=== KOTLIN SOURCES ==='
+          find unpack/FirePad64-iPhoneOnly/FireTV/app/src/main -name '*.kt' -print -exec sed -n '1,260p' {} \;
+          echo '=== WEB ASSETS ==='
+          find unpack/FirePad64-iPhoneOnly -type f \( -name '*.html' -o -name '*.js' -o -name '*.css' \) -print -exec sed -n '1,240p' {} \;

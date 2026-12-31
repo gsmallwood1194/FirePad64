@@ -832,4 +832,142 @@ nes_css = """
 if "NES profile: large touch-friendly directional joystick" not in css:
     css_path.write_text(css_path.read_text(encoding="utf-8").rstrip() + "\n" + nes_css, encoding="utf-8")
 
+
+# ---------------- PIN-free local-network pairing ----------------
+import re
+
+def regex_replace_once(path: Path, pattern: str, replacement: str, label: str):
+    original = path.read_text(encoding="utf-8")
+    updated, count = re.subn(pattern, lambda match: replacement, original, count=1, flags=re.MULTILINE | re.DOTALL)
+    if count != 1:
+        raise SystemExit("{}: expected one match in {}, found {}".format(label, path, count))
+    path.write_text(updated, encoding="utf-8")
+
+main_activity_path = main / "java/com/firepad64/receiver/MainActivity.kt"
+service_path = main / "java/com/firepad64/receiver/ReceiverService.kt"
+
+# The phone now asks to pair without sending a code. The receiver accepts that
+# handshake for clients able to reach its private-LAN HTTP/WebSocket endpoint.
+regex_replace_once(
+    server_path,
+    r'(?ms)^[ \t]*"pair"[ \t]*->[ \t]*\{\n.*?^[ \t]*\}[ \t]*(?=\n[ \t]*"state"[ \t]*->)',
+    '''                        "pair" -> {
+                            authorized = true
+                            val result = JSONObject()
+                                .put("type", "paired")
+                                .put("version", "0.2.0")
+                                .put("map", TouchMap.export(appContext))
+                            send(result.toString())
+                        }''',
+    "Remove PIN validation from WebSocket pairing"
+)
+replace_once(
+    server_path,
+    "    private val pairingCode: String,\\n",
+    "",
+    "Remove pairing code from receiver constructor"
+)
+server_code = server_path.read_text(encoding="utf-8")
+server_code = server_code.replace("import java.security.SecureRandom\\n", "")
+server_code, count = re.subn(
+    r'(?m)^[ \t]*fun newPairingCode\(\): String = \(100000 \+ SecureRandom\(\)\.nextInt\(900000\)\)\.toString\(\)[ \t]*\n',
+    "",
+    server_code
+)
+if count != 1:
+    raise SystemExit("Expected one generated-PIN function in {}".format(server_path))
+server_path.write_text(server_code, encoding="utf-8")
+
+replace_once(
+    service_path,
+    "            val pairingCode = PIN ?: ControllerServer.newPairingCode().also { PIN = it }\\n",
+    "",
+    "Remove generated pairing code from service startup"
+)
+replace_once(
+    service_path,
+    "            server = ControllerServer(applicationContext, pairingCode).also {\\n",
+    "            server = ControllerServer(applicationContext).also {\\n",
+    "Start receiver without pairing code"
+)
+regex_replace_once(
+    service_path,
+    r'\n[ \t]*companion object \{\n[ \t]*@Volatile var PIN: String\? = null\n[ \t]*\}\n(?=\})',
+    "\n",
+    "Remove stored pairing PIN"
+)
+
+# MainActivity QR now points directly to the local controller address.
+regex_replace_once(
+    main_activity_path,
+    r'(?m)^[ \t]*private lateinit var pinLabel: TextView[ \t]*\n',
+    "",
+    "Remove pairing-code view field"
+)
+regex_replace_once(
+    main_activity_path,
+    r'(?m)^[ \t]*pinLabel = label\("PAIR CODE.*\n',
+    "",
+    "Remove pairing-code label"
+)
+regex_replace_once(
+    main_activity_path,
+    r'(?m)^[ \t]*info\.addView\(pinLabel\)[ \t]*\n',
+    "",
+    "Remove pairing-code label from receiver screen"
+)
+regex_replace_once(
+    main_activity_path,
+    r'(?m)^[ \t]*val pin = ReceiverService\.PIN.*\n',
+    "",
+    "Stop generating a pairing code for the QR URL"
+)
+url_line = '        val url = if (ip != null) "http://' + chr(36) + 'ip:' + chr(36) + '{ControllerServer.PORT}/" else null\n'
+regex_replace_once(
+    main_activity_path,
+    r'(?m)^[ \t]*val url = if \(ip != null\).*\\n',
+    url_line,
+    "Remove PIN query parameter from QR URL"
+)
+regex_replace_once(
+    main_activity_path,
+    r'(?m)^[ \t]*pinLabel\.text =.*\n',
+    "",
+    "Remove pairing-code screen text"
+)
+instruction_pattern = r'(?m)^([ \t]*info\.addView\(label\("1\. Scan the QR code.*\n)'
+instruction_replacement = (
+    r'\1'
+    + '        info.addView(label("PIN-free pairing: any device on this Wi-Fi can connect while FirePad 64 is running. Use a trusted network.", 13f, Color.LTGRAY))\n'
+)
+regex_replace_once(
+    main_activity_path,
+    instruction_pattern,
+    instruction_replacement,
+    "Display local-network pairing notice"
+)
+
+# The browser PWA no longer requires a query parameter or saved PIN.
+replace_once(
+    js_path,
+    """    const pin = new URLSearchParams(location.search).get('pin') || localStorage.getItem('firepad64-pin');
+    if (!pin) { setConnection('No pairing code. Scan the QR code on your Fire TV.','offline'); return; }
+    localStorage.setItem('firepad64-pin', pin);
+""",
+    "",
+    "Remove browser-side pairing PIN requirement"
+)
+replace_once(
+    js_path,
+    "      send({type:'pair',pin});",
+    "      send({type:'pair'});",
+    "Send PIN-free pairing handshake"
+)
+
+# Fail the build if any active PIN dependency remains in the connection flow.
+for check_path in (js_path, server_path, service_path, main_activity_path):
+    source = check_path.read_text(encoding="utf-8")
+    if "firepad64-pin" in source or "pairingCode" in source or "newPairingCode" in source:
+        raise SystemExit("PIN dependency remains in {}".format(check_path))
+
 print("Applied RetroArch Network RetroPad mapping and four-player input.")

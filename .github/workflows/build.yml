@@ -6,6 +6,7 @@ on:
     paths:
       - 'FirePad64-iPhoneOnly.zip'
       - '.github/workflows/build.yml'
+      - '.github/scripts/patch_controller_profiles.py'
 
 permissions:
   contents: write
@@ -27,28 +28,8 @@ jobs:
           gradle-version: '8.9'
       - name: Unpack source archive
         run: unzip -q FirePad64-iPhoneOnly.zip -d unpack
-      - name: TEMP inspect controller source
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          root = Path('unpack/FirePad64-iPhoneOnly/FireTV/app/src/main')
-          files = [
-            'assets/controller/index.html',
-            'assets/controller/app.js',
-            'assets/controller/styles.css',
-            'java/com/firepad64/receiver/ControllerServer.kt',
-            'java/com/firepad64/receiver/InputBridge.kt',
-            'java/com/firepad64/receiver/TouchMap.kt',
-            'java/com/firepad64/receiver/FirePadAccessibilityService.kt',
-          ]
-          for rel in files:
-              path = root / rel
-              print(f'--- {path} ---', flush=True)
-              if path.exists():
-                  print(path.read_text(), flush=True)
-              else:
-                  print('MISSING', flush=True)
-          PY
+      - name: Apply N64, SNES, and NES controller profiles
+        run: python3 .github/scripts/patch_controller_profiles.py unpack/FirePad64-iPhoneOnly/FireTV
       - name: Patch Android resources and NanoHTTPD WebSocket compatibility
         run: |
           python3 - <<'PY'

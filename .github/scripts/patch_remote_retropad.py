@@ -626,11 +626,32 @@ replace_once(
     "Replace NES D-pad with virtual directional joystick"
 )
 
+# Replace the SNES cross D-pad with the same draggable stick interaction as NES.
+replace_once(
+    html_path,
+    '''          <div class="stick-label">DIRECTION PAD</div>
+          <div class="snes-dpad">
+            <span></span><button class="dpad-key dpad-up" data-control="SNES_D_UP">▲</button><span></span>
+            <button class="dpad-key dpad-left" data-control="SNES_D_LEFT">◀</button><span class="dpad-center"></span><button class="dpad-key dpad-right" data-control="SNES_D_RIGHT">▶</button>
+            <span></span><button class="dpad-key dpad-down" data-control="SNES_D_DOWN">▼</button><span></span>
+          </div>''',
+    '''          <div class="stick-label">DIRECTION STICK</div>
+          <div id="snes-joystick" class="nes-joystick" role="application" aria-label="SNES directional joystick">
+            <div class="nes-joystick-guides" aria-hidden="true"></div>
+            <div id="snes-joystick-knob" class="nes-joystick-knob" aria-hidden="true"></div>
+          </div>''',
+    "Replace SNES D-pad with virtual directional joystick"
+)
+
 pointer_fix_js = r"""
   // Use pointer capture for reliable multi-touch press/release on mobile browsers.
   // These document capture listeners run before legacy per-button handlers.
   const firepadButtonPointers = new Map();
   const nesJoystickDirections = new Set();
+  const snesJoystickDirections = new Set();
+  let snesJoystickPointerId = null;
+  const snesJoystick = $('snes-joystick');
+  const snesJoystickKnob = $('snes-joystick-knob');
   let nesJoystickPointerId = null;
   const nesJoystick = $('nes-joystick');
   const nesJoystickKnob = $('nes-joystick-knob');
@@ -643,6 +664,7 @@ pointer_fix_js = r"""
   function syncPointerButtons() {
     const active = new Set(firepadButtonPointers.values());
     nesJoystickDirections.forEach(name => active.add(name));
+    snesJoystickDirections.forEach(name => active.add(name));
     state.buttons.clear();
     active.forEach(name => state.buttons.add(name));
     drawPressed();
@@ -658,6 +680,9 @@ pointer_fix_js = r"""
     nesJoystickPointerId = null;
     nesJoystickDirections.clear();
     resetNesJoystickVisual();
+    snesJoystickPointerId = null;
+    snesJoystickDirections.clear();
+    resetSnesJoystickVisual();
     syncPointerButtons();
   }
 
@@ -768,7 +793,7 @@ pointer_fix_js = r"""
     document.addEventListener(type, event => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
-      const control = target.closest('button[data-control], #nes-joystick');
+      const control = target.closest('button[data-control], #nes-joystick, #snes-joystick');
       if (!control || !activeControllerPanel(control)) return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -780,6 +805,80 @@ pointer_fix_js = r"""
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) clearAllPointerInputs();
   });
+
+
+  // SNES uses the same analog-style finger interaction, translated to digital SNES directions.
+  function resetSnesJoystickVisual() {
+    if (snesJoystickKnob) snesJoystickKnob.style.transform = 'translate(-50%, -50%)';
+  }
+  function updateSnesJoystick(event) {
+    if (!snesJoystick) return;
+    const rect = snesJoystick.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxRadius = Math.max(20, Math.min(rect.width, rect.height) * 0.34);
+    let dx = event.clientX - cx;
+    let dy = event.clientY - cy;
+    const length = Math.hypot(dx, dy);
+    if (length > maxRadius) {
+      dx = dx / length * maxRadius;
+      dy = dy / length * maxRadius;
+    }
+    if (snesJoystickKnob) {
+      snesJoystickKnob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+    }
+    const x = dx / maxRadius;
+    const y = dy / maxRadius;
+    const next = new Set();
+    const deadzone = 0.25;
+    if (y < -deadzone) next.add('SNES_D_UP');
+    if (y > deadzone) next.add('SNES_D_DOWN');
+    if (x < -deadzone) next.add('SNES_D_LEFT');
+    if (x > deadzone) next.add('SNES_D_RIGHT');
+    const before = Array.from(snesJoystickDirections).sort().join(',');
+    const after = Array.from(next).sort().join(',');
+    if (before !== after) {
+      snesJoystickDirections.clear();
+      next.forEach(name => snesJoystickDirections.add(name));
+      syncPointerButtons();
+    }
+  }
+  function releaseSnesJoystick(event) {
+    if (snesJoystickPointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    snesJoystickPointerId = null;
+    snesJoystickDirections.clear();
+    resetSnesJoystickVisual();
+    syncPointerButtons();
+  }
+  document.addEventListener('pointerdown', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    const stick = target && target.closest('#snes-joystick');
+    if (!stick || !activeControllerPanel(stick) || snesJoystickPointerId !== null) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    snesJoystickPointerId = event.pointerId;
+    try { stick.setPointerCapture(event.pointerId); } catch (_) {}
+    updateSnesJoystick(event);
+  }, true);
+  document.addEventListener('pointermove', event => {
+    if (snesJoystickPointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    updateSnesJoystick(event);
+  }, true);
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
+    document.addEventListener(type, releaseSnesJoystick, true);
+  });
+  document.addEventListener('click', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    const stick = target && target.closest('#snes-joystick');
+    if (stick && activeControllerPanel(stick)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
 
   // Profile changes, reconnects and Release All must discard any live pointer state.
   document.addEventListener('change', event => {

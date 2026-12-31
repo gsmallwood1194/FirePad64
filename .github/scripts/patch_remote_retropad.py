@@ -935,15 +935,18 @@ regex_replace_once(
     "",
     "Remove pairing-code screen text"
 )
-instruction_pattern = r'(?m)^([ \\t]*info\\.addView\\(label\\("1\\. Scan the QR code.*\\n)'
 activity_source = main_activity_path.read_text(encoding="utf-8")
-instruction_match = re.search(instruction_pattern, activity_source, flags=re.MULTILINE)
-if not instruction_match:
+instruction_needle = '        info.addView(label("1. Scan the QR code'
+instruction_start = activity_source.find(instruction_needle)
+if instruction_start < 0:
     raise SystemExit("Could not find receiver setup instructions for pairing notice")
+instruction_end = activity_source.find("\\n", instruction_start)
+if instruction_end < 0:
+    raise SystemExit("Could not locate the end of receiver setup instructions")
 activity_source = (
-    activity_source[:instruction_match.end()]
+    activity_source[:instruction_end + 1]
     + '        info.addView(label("PIN-free pairing: any device on this Wi-Fi can connect while FirePad 64 is running. Use a trusted network.", 13f, Color.LTGRAY))\\n'
-    + activity_source[instruction_match.end():]
+    + activity_source[instruction_end + 1:]
 )
 main_activity_path.write_text(activity_source, encoding="utf-8")
 

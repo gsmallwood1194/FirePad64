@@ -604,4 +604,232 @@ object RemoteRetroPad {
 }
 ''', encoding="utf-8")
 
+
+# ---------------- NES directional joystick and reliable pointer releases ----------------
+replace_once(
+    html_path,
+    '''        <div class="left-side">
+          <div class="stick-label">DIRECTION PAD</div>
+          <div class="snes-dpad">
+            <span></span><button class="dpad-key dpad-up" data-control="NES_D_UP">▲</button><span></span>
+            <button class="dpad-key dpad-left" data-control="NES_D_LEFT">◀</button><span class="dpad-center"></span><button class="dpad-key dpad-right" data-control="NES_D_RIGHT">▶</button>
+            <span></span><button class="dpad-key dpad-down" data-control="NES_D_DOWN">▼</button><span></span>
+          </div>
+        </div>''',
+    '''        <div class="left-side">
+          <div class="stick-label">DIRECTION STICK</div>
+          <div id="nes-joystick" class="nes-joystick" role="application" aria-label="NES directional joystick">
+            <div class="nes-joystick-guides" aria-hidden="true"></div>
+            <div id="nes-joystick-knob" class="nes-joystick-knob" aria-hidden="true"></div>
+          </div>
+        </div>''',
+    "Replace NES D-pad with virtual directional joystick"
+)
+
+pointer_fix_js = r"""
+  // Use pointer capture for reliable multi-touch press/release on mobile browsers.
+  // These document capture listeners run before legacy per-button handlers.
+  const firepadButtonPointers = new Map();
+  const nesJoystickDirections = new Set();
+  let nesJoystickPointerId = null;
+  const nesJoystick = $('nes-joystick');
+  const nesJoystickKnob = $('nes-joystick-knob');
+
+  function activeControllerPanel(element) {
+    const panel = element && element.closest ? element.closest('[data-profile-panel]') : null;
+    return !!panel && !panel.classList.contains('hidden');
+  }
+
+  function syncPointerButtons() {
+    const active = new Set(firepadButtonPointers.values());
+    nesJoystickDirections.forEach(name => active.add(name));
+    state.buttons.clear();
+    active.forEach(name => state.buttons.add(name));
+    drawPressed();
+    sendState();
+  }
+
+  function resetNesJoystickVisual() {
+    if (nesJoystickKnob) nesJoystickKnob.style.transform = 'translate(-50%, -50%)';
+  }
+
+  function clearAllPointerInputs() {
+    firepadButtonPointers.clear();
+    nesJoystickPointerId = null;
+    nesJoystickDirections.clear();
+    resetNesJoystickVisual();
+    syncPointerButtons();
+  }
+
+  function updateNesJoystick(event) {
+    if (!nesJoystick) return;
+    const rect = nesJoystick.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxRadius = Math.max(20, Math.min(rect.width, rect.height) * 0.34);
+    let dx = event.clientX - cx;
+    let dy = event.clientY - cy;
+    const length = Math.hypot(dx, dy);
+    if (length > maxRadius) {
+      dx = dx / length * maxRadius;
+      dy = dy / length * maxRadius;
+    }
+    if (nesJoystickKnob) {
+      nesJoystickKnob.style.transform = 'translate(calc(-50% + ' + dx + 'px), calc(-50% + ' + dy + 'px))';
+    }
+
+    const x = dx / maxRadius;
+    const y = dy / maxRadius;
+    const next = new Set();
+    const deadzone = 0.25;
+    if (y < -deadzone) next.add('NES_D_UP');
+    if (y > deadzone) next.add('NES_D_DOWN');
+    if (x < -deadzone) next.add('NES_D_LEFT');
+    if (x > deadzone) next.add('NES_D_RIGHT');
+
+    const before = Array.from(nesJoystickDirections).sort().join(',');
+    const after = Array.from(next).sort().join(',');
+    if (before !== after) {
+      nesJoystickDirections.clear();
+      next.forEach(name => nesJoystickDirections.add(name));
+      syncPointerButtons();
+    }
+  }
+
+  function releasePointerInput(event) {
+    if (firepadButtonPointers.has(event.pointerId)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      firepadButtonPointers.delete(event.pointerId);
+      syncPointerButtons();
+      return true;
+    }
+    if (nesJoystickPointerId === event.pointerId) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      nesJoystickPointerId = null;
+      nesJoystickDirections.clear();
+      resetNesJoystickVisual();
+      syncPointerButtons();
+      return true;
+    }
+    return false;
+  }
+
+  document.addEventListener('pointerdown', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    const stick = target.closest('#nes-joystick');
+    if (stick && activeControllerPanel(stick)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (nesJoystickPointerId === null) {
+        nesJoystickPointerId = event.pointerId;
+        try { stick.setPointerCapture(event.pointerId); } catch (_) {}
+        updateNesJoystick(event);
+      }
+      return;
+    }
+
+    const button = target.closest('button[data-control]');
+    if (!button || !activeControllerPanel(button)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    firepadButtonPointers.set(event.pointerId, button.dataset.control);
+    try { button.setPointerCapture(event.pointerId); } catch (_) {}
+    syncPointerButtons();
+  }, true);
+
+  document.addEventListener('pointermove', event => {
+    if (nesJoystickPointerId !== event.pointerId) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    updateNesJoystick(event);
+  }, true);
+
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
+    document.addEventListener(type, releasePointerInput, true);
+  });
+
+  document.addEventListener('click', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    const button = target.closest('button[data-control]');
+    const stick = target.closest('#nes-joystick');
+    if ((button && activeControllerPanel(button)) || (stick && activeControllerPanel(stick))) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+
+  // Suppress legacy touch/mouse handlers so they cannot create unmatched presses.
+  ['touchstart', 'touchmove', 'touchend', 'touchcancel', 'mousedown', 'mouseup'].forEach(type => {
+    document.addEventListener(type, event => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      const control = target.closest('button[data-control], #nes-joystick');
+      if (!control || !activeControllerPanel(control)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }, {capture:true, passive:false});
+  });
+
+  window.addEventListener('blur', clearAllPointerInputs);
+  window.addEventListener('pagehide', clearAllPointerInputs);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) clearAllPointerInputs();
+  });
+
+  // Profile changes, reconnects and Release All must discard any live pointer state.
+  document.addEventListener('change', event => {
+    if (event.target && event.target.id === 'profile-select') clearAllPointerInputs();
+  }, true);
+  document.addEventListener('click', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (target && target.closest('#controller-reconnect, .release-button')) clearAllPointerInputs();
+  }, true);
+"""
+
+replace_once(
+    js_path,
+    '''  populateCalibration();
+  openSocket();''',
+    '''  populateCalibration();
+  openSocket();
+''' + pointer_fix_js,
+    "Add pointer-captured button releases and NES virtual joystick"
+)
+
+nes_css = """
+/* NES profile: large touch-friendly directional joystick */
+.nes-joystick{
+  position:relative;width:min(46vw,190px);height:min(46vw,190px);
+  min-width:152px;min-height:152px;max-width:35vh;max-height:35vh;
+  border-radius:50%;border:2px solid #73839a99;
+  background:radial-gradient(circle at 50% 45%,#3d4b60 0%,#263449 58%,#172235 100%);
+  box-shadow:inset 0 5px 18px #0008,0 7px 15px #0007;
+  touch-action:none;user-select:none;-webkit-user-select:none;
+}
+.nes-joystick-guides{
+  position:absolute;inset:9%;border-radius:50%;
+  background:
+    linear-gradient(90deg,transparent 49.4%,#aab7c522 49.4%,#aab7c522 50.6%,transparent 50.6%),
+    linear-gradient(0deg,transparent 49.4%,#aab7c522 49.4%,#aab7c522 50.6%,transparent 50.6%);
+  border:1px solid #aab7c533;pointer-events:none;
+}
+.nes-joystick-knob{
+  position:absolute;left:50%;top:50%;width:38%;height:38%;border-radius:50%;
+  transform:translate(-50%,-50%);pointer-events:none;
+  border:2px solid #aebbd0aa;
+  background:radial-gradient(circle at 35% 28%,#aab8ca,#65768e 55%,#39485e 100%);
+  box-shadow:inset 0 -6px 10px #18233499,0 5px 12px #0009;
+}
+@media (orientation:landscape){
+  .nes-joystick{width:min(34vh,174px);height:min(34vh,174px);min-width:126px;min-height:126px}
+}
+"""
+if "NES profile: large touch-friendly directional joystick" not in css:
+    css_path.write_text(css_path.read_text(encoding="utf-8").rstrip() + "\\n" + nes_css, encoding="utf-8")
+
 print("Applied RetroArch Network RetroPad mapping and four-player input.")

@@ -52,10 +52,11 @@ replace_once(
         </ol>''',
     '''        <p>Network RetroPad sends real RetroPad button and analog-stick states directly to RetroArch. It does not depend on the position of the on-screen overlay.</p>
         <ol>
-          <li>On the Fire Stick, open RetroArch and go to Settings → Network.</li>
-          <li>Enable Network RetroPad and leave its base input port at 55400.</li>
-          <li>Enable Network RetroPad input for each player you plan to use (User 1 through User 4).</li>
-          <li>On each iPhone, choose a different player port in the top bar. P1 maps to User 1, P2 to User 2, and so on.</li>
+          <li>If needed, open Settings → User Interface and enable Show Advanced Settings.</li>
+          <li>Open Settings → Network and turn on Network RetroPad.</li>
+          <li>Open Network Remote Users and enable User 1, User 2, User 3, and/or User 4. Set Network RetroPad Port to 55400.</li>
+          <li>Leave Network RetroPad: First Sender Only off for easier reconnects.</li>
+          <li>On each iPhone, choose its matching player port in the top bar: P1 is User 1, P2 is User 2, and so on.</li>
         </ol>''',
     "Explain RetroArch Network RetroPad configuration"
 )

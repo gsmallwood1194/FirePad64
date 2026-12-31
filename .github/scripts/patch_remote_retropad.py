@@ -838,7 +838,7 @@ import re
 
 def regex_replace_once(path: Path, pattern: str, replacement: str, label: str):
     original = path.read_text(encoding="utf-8")
-    updated, count = re.subn(pattern, lambda match: replacement, original, count=1, flags=re.MULTILINE | re.DOTALL)
+    updated, count = re.subn(pattern, lambda match: replacement, original, count=1, flags=re.MULTILINE)
     if count != 1:
         raise SystemExit("{}: expected one match in {}, found {}".format(label, path, count))
     path.write_text(updated, encoding="utf-8")

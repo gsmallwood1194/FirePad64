@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>Fire Stick Dashboard</title>
+<style>
+:root{color-scheme:dark;--bg:#0a0f1a;--panel:#131d2c;--panel2:#172538;--line:#28394e;--muted:#9eafc4;--ink:#f4f7fc;--blue:#79baff;--gold:#f4c86b;--green:#83d7ad}
+*{box-sizing:border-box}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:radial-gradient(ellipse at 8% 0%,#1b3553 0%,transparent 40%),radial-gradient(ellipse at 96% 90%,#183447 0%,transparent 34%),var(--bg);color:var(--ink);font-family:Roboto,"Arial",sans-serif}
+body{padding:3.7vh 4.2vw 3vh;display:flex;flex-direction:column;gap:2.2vh}
+header{display:flex;align-items:center;justify-content:space-between;min-height:13vh}
+.brand{display:flex;align-items:center;gap:18px}
+.brand-mark{height:62px;width:62px;border-radius:18px;background:linear-gradient(145deg,#355b83,#1e3855);display:grid;place-items:center;font-size:31px;box-shadow:0 12px 35px #0005}
+.eyebrow{font-size:15px;letter-spacing:3px;text-transform:uppercase;color:var(--blue);font-weight:800}
+h1{font-size:35px;letter-spacing:-.7px;margin:5px 0 0}
+.clock{text-align:right}
+#time{font-size:clamp(48px,6.4vw,86px);font-weight:300;letter-spacing:-3px;line-height:1}
+#date{margin-top:7px;font-size:19px;color:var(--muted);letter-spacing:.4px}
+main{display:grid;grid-template-columns:1fr 1.05fr;gap:24px;flex:1;min-height:0}
+.panel{background:linear-gradient(145deg,#172438ef,#101a29f5);border:1px solid var(--line);border-radius:25px;padding:29px 31px;box-shadow:0 20px 60px #0004;min-height:0;display:flex;flex-direction:column}
+.panel-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.panel-title{font-size:15px;color:var(--muted);letter-spacing:2.5px;text-transform:uppercase;font-weight:800}
+.day-pill{background:#20344a;color:#c5d9ed;padding:8px 13px;border-radius:100px;font-size:14px;font-weight:800}
+.weather-main{display:flex;align-items:center;gap:24px;flex:1}
+.weather-icon{font-size:clamp(72px,9vw,128px);width:38%;text-align:center;filter:drop-shadow(0 12px 18px #0005)}
+.weather-desc{font-size:clamp(20px,2.3vw,30px);font-weight:700}
+.weather-location{font-size:17px;color:var(--muted);margin-top:8px}
+.temps{display:flex;align-items:baseline;gap:16px;margin-top:18px}
+.high{font-size:clamp(44px,5vw,66px);font-weight:300;letter-spacing:-2px}
+.low{font-size:31px;color:var(--muted);font-weight:300}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:14px}
+.stat{border-top:1px solid var(--line);padding:17px 10px 0 2px}
+.stat-label{font-size:13px;color:var(--muted);letter-spacing:1px;text-transform:uppercase}
+.stat-value{font-size:21px;font-weight:700;margin-top:8px}
+.source{font-size:11px;color:#7890aa;margin-top:auto;padding-top:10px}
+.agenda-panel{overflow:hidden}
+.agenda-subtitle{font-size:16px;color:var(--muted);margin-top:5px}
+#agenda{display:flex;flex-direction:column;gap:11px;overflow:hidden;flex:1}
+.event{display:grid;grid-template-columns:105px 1fr;gap:15px;padding:14px 15px;border-radius:15px;background:#1b2b40;border:1px solid #2c4159;min-height:82px}
+.event-time{font-size:15px;color:var(--blue);font-weight:800;line-height:1.35}
+.event-date{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;margin-top:5px}
+.event-title{font-size:19px;font-weight:750;line-height:1.25}
+.event-location{font-size:13px;color:var(--muted);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--muted);gap:12px}
+.empty-icon{font-size:45px}
+.empty strong{font-size:22px;color:var(--ink)}
+.empty p{max-width:390px;font-size:15px;line-height:1.5;margin:0}
+footer{display:flex;align-items:center;justify-content:space-between;min-height:58px;color:var(--muted);font-size:13px}
+.status{display:flex;align-items:center;gap:9px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 12px #83d7ad77}
+.actions{display:flex;gap:12px}
+button{font:inherit;border:1px solid #405671;color:#dce9f6;background:#1a2a3e;border-radius:100px;padding:12px 20px;min-width:130px;font-size:14px;font-weight:800;letter-spacing:.4px;cursor:pointer}
+button.primary{background:linear-gradient(135deg,#3975ad,#285987);border-color:#568cc1;color:#fff}
+button:focus{outline:4px solid #f4c86b;outline-offset:3px}
+button:active{transform:scale(.98)}
+.modal{position:fixed;inset:0;background:#030810e8;display:none;place-items:center;padding:30px;z-index:5}
+.modal.show{display:grid}
+.modal-card{width:min(820px,92vw);background:#142236;border:1px solid #425a75;border-radius:25px;padding:34px;display:grid;grid-template-columns:260px 1fr;gap:30px;box-shadow:0 25px 90px #000b}
+.qr-wrap{background:#fff;border-radius:16px;padding:14px;display:grid;place-items:center;align-self:start}
+#qr{width:100%;height:auto;image-rendering:pixelated}
+.modal h2{font-size:30px;margin:0 0 12px}
+.modal p{font-size:17px;color:#bac9d9;line-height:1.5;margin:10px 0}
+.url{font-size:14px;color:#9bc8f4;word-break:break-all;padding:13px;background:#0b1421;border:1px solid #2b425e;border-radius:10px;margin:15px 0}
+.modal-actions{display:flex;gap:10px;margin-top:20px}
+.small-note{font-size:12px!important;color:#8da3bb!important}
+@media(max-width:900px){body{padding:2.5vh 3vw}main{grid-template-columns:1fr 1fr;gap:14px}.panel{padding:20px}.event{grid-template-columns:83px 1fr;padding:11px}.event-title{font-size:16px}.event-time{font-size:13px}.brand-mark{width:48px;height:48px}.modal-card{grid-template-columns:190px 1fr}.clock #time{font-size:58px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="brand-mark">◷</div>
+    <div><div class="eyebrow">Your home screen</div><h1>Good to see you.</h1></div>
+  </div>
+  <div class="clock"><div id="time">--:--</div><div id="date">Loading date…</div></div>
+</header>
+<main>
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Tomorrow's weather</div>
+      <div class="day-pill" id="weather-date">FORECAST</div>
+    </div>
+    <div class="weather-main">
+      <div class="weather-icon" id="weather-icon">⛅</div>
+      <div>
+        <div class="weather-desc" id="weather-desc">Loading forecast…</div>
+        <div class="weather-location" id="weather-location">Portland, OR</div>
+        <div class="temps"><span class="high" id="weather-high">--°</span><span class="low" id="weather-low">--°</span></div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Rain chance</div><div class="stat-value" id="rain">--</div></div>
+      <div class="stat"><div class="stat-label">Sunrise</div><div class="stat-value" id="sunrise">--</div></div>
+      <div class="stat"><div class="stat-label">Sunset</div><div class="stat-value" id="sunset">--</div></div>
+    </div>
+    <div class="source">Forecast by <a href="https://open-meteo.com/" style="color:#87b9e8">Open-Meteo</a> · Times shown in your local timezone</div>
+  </section>
+  <section class="panel agenda-panel">
+    <div class="panel-head">
+      <div><div class="panel-title">Google Calendar</div><div class="agenda-subtitle" id="agenda-subtitle">Your upcoming schedule</div></div>
+      <div class="day-pill" id="agenda-count">AGENDA</div>
+    </div>
+    <div id="agenda">
+      <div class="empty"><div class="empty-icon">◷</div><strong>Preparing your agenda</strong><p>Checking your calendar connection…</p></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="status"><span class="dot" id="status-dot"></span><span id="status-text">Dashboard ready</span></div>
+  <div class="actions">
+    <button id="refresh" onclick="refreshDashboard()">↻ Refresh</button>
+    <button id="connect" class="primary" onclick="showSetup()">Connect / Settings</button>
+  </div>
+</footer>
+<div class="modal" id="setup-modal" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+  <div class="modal-card">
+    <div class="qr-wrap"><img id="qr" alt="QR code to configure dashboard from your phone"></div>
+    <div>
+      <div class="eyebrow">Phone setup</div>
+      <h2 id="setup-title">Connect your dashboard</h2>
+      <p>Scan this QR code with your phone while it is on the same Wi-Fi as your Fire Stick. The setup page lets you add your Google Calendar read-only link and change the weather location.</p>
+      <div class="url" id="setup-url">Finding your Fire Stick address…</div>
+      <p class="small-note">Use a trusted home Wi-Fi network. Your calendar link is private and stays on this Fire Stick.</p>
+      <div class="modal-actions"><button onclick="copySetupUrl()">Copy address</button><button class="primary" onclick="hideSetup()">Done</button></div>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  let settings={city:"Portland, OR",calendarConfigured:false};
+  let locationCoords=null;
+  let weatherBusy=false;
+  const safeJson=value=>{try{return JSON.parse(value)}catch(_){return {}}};
+  function setStatus(message,warning=false){
+    $("status-text").textContent=message;
+    $("status-dot").style.background=warning?"#f1bd5b":"#83d7ad";
+    $("status-dot").style.boxShadow=warning?"0 0 12px #f1bd5b66":"0 0 12px #83d7ad77";
+  }
+  function updateClock(){
+    const now=new Date();
+    $("time").textContent=new Intl.DateTimeFormat(undefined,{hour:"numeric",minute:"2-digit"}).format(now);
+    $("date").textContent=new Intl.DateTimeFormat(undefined,{weekday:"long",month:"long",day:"numeric",year:"numeric"}).format(now);
+  }
+  function weatherDescription(code){
+    if(code===0)return ["Clear sky","☀️"];
+    if(code===1)return ["Mainly clear","🌤️"];
+    if(code===2)return ["Partly cloudy","⛅"];
+    if(code===3)return ["Overcast","☁️"];
+    if([45,48].includes(code))return ["Fog","🌫️"];
+    if([51,53,55].includes(code))return ["Drizzle","🌦️"];
+    if([56,57].includes(code))return ["Freezing drizzle","🌧️"];
+    if([61,63,65].includes(code))return ["Rain","🌧️"];
+    if([66,67].includes(code))return ["Freezing rain","🌧️"];
+    if([71,73,75,77].includes(code))return ["Snow","🌨️"];
+    if([80,81,82].includes(code))return ["Rain showers","🌦️"];
+    if([85,86].includes(code))return ["Snow showers","🌨️"];
+    if([95,96,99].includes(code))return ["Thunderstorms","⛈️"];
+    return ["Forecast unavailable","🌡️"];
+  }
+  async function geocodeCity(city){
+    if(locationCoords && locationCoords.city===city)return locationCoords;
+    const query=city.replace(/,\s*(OR|Oregon)$/i,"").trim();
+    const url="https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(query)+"&count=10&language=en&format=json";
+    const response=await fetch(url);
+    if(!response.ok)throw new Error("Location lookup failed");
+    const data=await response.json();
+    const results=data.results||[];
+    if(!results.length)throw new Error("No matching city found");
+    let result=results.find(x=>(x.admin1||"").toLowerCase().includes("oregon"))||
+      results.find(x=>x.country_code==="US")||results[0];
+    locationCoords={city,latitude:result.latitude,longitude:result.longitude,name:[result.name,result.admin1,result.country_code].filter(Boolean).join(", ")};
+    return locationCoords;
+  }
+  async function loadWeather(){
+    if(weatherBusy)return;
+    weatherBusy=true;
+    try{
+      const place=await geocodeCity(settings.city||"Portland, OR");
+      $("weather-location").textContent=place.name;
+      const url=new URL("https://api.open-meteo.com/v1/forecast");
+      url.search=new URLSearchParams({
+        latitude:place.latitude,longitude:place.longitude,
+        daily:"weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset",
+        forecast_days:"2",timezone:"auto",temperature_unit:"fahrenheit",wind_speed_unit:"mph"
+      }).toString();
+      const response=await fetch(url.toString());
+      if(!response.ok)throw new Error("Weather service unavailable");
+      const data=await response.json();
+      const d=data.daily;
+      if(!d||!d.time||d.time.length<2)throw new Error("Tomorrow's forecast is unavailable");
+      const index=1;
+      const [description,icon]=weatherDescription(Number(d.weather_code[index]));
+      const day=new Date(d.time[index]+"T12:00:00");
+      $("weather-date").textContent=new Intl.DateTimeFormat(undefined,{weekday:"short",month:"short",day:"numeric"}).format(day).toUpperCase();
+      $("weather-icon").textContent=icon;
+      $("weather-desc").textContent=description;
+      $("weather-high").textContent=Math.round(d.temperature_2m_max[index])+"°";
+      $("weather-low").textContent=Math.round(d.temperature_2m_min[index])+"°";
+      $("rain").textContent=(d.precipitation_probability_max&&d.precipitation_probability_max[index]!=null?Math.round(d.precipitation_probability_max[index])+"%":"—");
+      $("sunrise").textContent=d.sunrise[index]?new Intl.DateTimeFormat(undefined,{hour:"numeric",minute:"2-digit"}).format(new Date(d.sunrise[index])):"—";
+      $("sunset").textContent=d.sunset[index]?new Intl.DateTimeFormat(undefined,{hour:"numeric",minute:"2-digit"}).format(new Date(d.sunset[index])):"—";
+    }catch(error){
+      $("weather-desc").textContent="Forecast unavailable";
+      $("weather-icon").textContent="🌡️";
+      setStatus(error.message||"Weather unavailable",true);
+    }finally{weatherBusy=false;}
+  }
+  function formatEventTime(value,allDay){
+    const date=new Date(value);
+    if(allDay)return "All day";
+    return new Intl.DateTimeFormat(undefined,{hour:"numeric",minute:"2-digit"}).format(date);
+  }
+  function eventDay(value){
+    const date=new Date(value);
+    return new Intl.DateTimeFormat(undefined,{weekday:"short",month:"short",day:"numeric"}).format(date).toUpperCase();
+  }
+  function renderCalendar(){
+    let data={};
+    try{data=safeJson(AndroidDashboard.getCalendarEvents());}
+    catch(_){data={configured:false,events:[]};}
+    const agenda=$("agenda");
+    agenda.innerHTML="";
+    if(!data.configured){
+      agenda.innerHTML='<div class="empty"><div class="empty-icon">📅</div><strong>Connect Google Calendar</strong><p>Scan the setup QR code to add your calendar. Your agenda will appear here.</p><button class="primary" onclick="showSetup()">Set up calendar</button></div>';
+      $("agenda-count").textContent="NOT CONNECTED";
+      $("agenda-subtitle").textContent="Connect once from your phone";
+      return;
+    }
+    const events=data.events||[];
+    $("agenda-count").textContent=events.length+" EVENTS";
+    $("agenda-subtitle").textContent="Upcoming · next 8 days";
+    if(!events.length){
+      agenda.innerHTML='<div class="empty"><div class="empty-icon">✓</div><strong>Your schedule is clear</strong><p>No upcoming events were found in this calendar over the next eight days.</p></div>';
+    }else{
+      events.slice(0,6).forEach(event=>{
+        const row=document.createElement("div");row.className="event";
+        const time=document.createElement("div");time.className="event-time";
+        time.textContent=formatEventTime(event.start,event.allDay);
+        const day=document.createElement("div");day.className="event-date";day.textContent=eventDay(event.start);
+        time.appendChild(day);
+        const detail=document.createElement("div");
+        const title=document.createElement("div");title.className="event-title";title.textContent=event.title||"(No title)";
+        detail.appendChild(title);
+        if(event.location){const place=document.createElement("div");place.className="event-location";place.textContent=event.location;detail.appendChild(place);}
+        row.appendChild(time);row.appendChild(detail);agenda.appendChild(row);
+      });
+    }
+    if(data.stale){setStatus("Calendar showing saved agenda · refresh delayed",true);}
+    else if(data.error){setStatus(data.error,true);}
+    else{setStatus("Weather and calendar are up to date");}
+  }
+  window.showSetup=function(){
+    const url=AndroidDashboard.getSetupUrl();
+    $("setup-url").textContent=url||"Connect your Fire Stick to Wi-Fi and reopen this dashboard.";
+    const qr=AndroidDashboard.getSetupQrDataUrl();
+    $("qr").src=qr||"";
+    $("setup-modal").classList.add("show");
+    $("connect").focus();
+  };
+  window.hideSetup=function(){$("setup-modal").classList.remove("show");$("connect").focus();};
+  window.copySetupUrl=function(){
+    const url=AndroidDashboard.getSetupUrl();
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url);
+    $("setup-url").textContent=url+"  (copied when supported)";
+  };
+  window.refreshDashboard=function(){
+    settings=safeJson(AndroidDashboard.getSettingsJson());
+    if(!settings.city)settings.city="Portland, OR";
+    updateClock();
+    loadWeather();
+    renderCalendar();
+  };
+  $("refresh").addEventListener("click",refreshDashboard);
+  document.addEventListener("keydown",event=>{
+    if(event.key==="Escape"||event.key==="Backspace"){
+      if($("setup-modal").classList.contains("show")){event.preventDefault();hideSetup();}
+    }
+  });
+  refreshDashboard();
+  setInterval(updateClock,1000);
+  setInterval(loadWeather,20*60*1000);
+  setInterval(renderCalendar,5*60*1000);
+  setTimeout(()=>{if(!settings.calendarConfigured)showSetup();},1200);
+})();
+</script>
+</body>
+</html>

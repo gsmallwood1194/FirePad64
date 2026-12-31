@@ -36,6 +36,7 @@ replace_once(
       <select id="player-port" class="profile-select player-port-select" aria-label="RetroArch player port">
         <option value="1">P1</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option>
       </select>
+      <button id="controller-reconnect" class="icon-button reconnect-button" aria-label="Reconnect controller" title="Reconnect controller">↻</button>
       <button id="settings-open" class="icon-button" aria-label="Settings">⚙</button>''',
     "Add RetroArch player selector"
 )
@@ -261,6 +262,27 @@ ui_script = '''  function saveBindings(){
     $('input-mode').value=state.inputMode;
     $('legacy-calibration').classList.toggle('hidden',state.inputMode!=='touch');
   }
+  function reconnectController() {
+    // Release everything before closing so RetroArch never retains a held input.
+    state.buttons.clear();
+    state.analog = {x:0,y:0};
+    drawPressed();
+    sendState();
+    state.paired = false;
+    if (state.retry) { clearTimeout(state.retry); state.retry = null; }
+    const previous = state.socket;
+    state.socket = null;
+    if (previous) {
+      // Suppress the old socket's close handler; this is an intentional reconnect.
+      previous.onclose = null;
+      previous.onerror = null;
+      try { previous.close(1000, 'Manual reconnect'); } catch (_) {}
+    }
+    const status = $('connection-text');
+    if (status) status.textContent = 'Reconnecting…';
+    window.setTimeout(() => openSocket(), 250);
+  }
+  $('controller-reconnect').addEventListener('click', reconnectController);
   $('player-port').value=String(state.playerPort);
   $('player-port').addEventListener('change',()=>{
     state.playerPort=Math.max(1,Math.min(4,Number($('player-port').value)||1));
@@ -313,6 +335,8 @@ css_addition = """
 .mapping-row span{font-size:12px;font-weight:750;color:var(--ink)}
 .mapping-row select{width:100%;min-width:0;padding:8px 7px;border-radius:7px;background:#0a1220;border:1px solid var(--line);color:var(--ink);font-size:12px}
 .input-method-card .microcopy,.mapping-card .microcopy{margin-top:8px}
+.reconnect-button{font-size:22px;font-weight:900;line-height:1;min-width:36px;padding:5px 8px;color:var(--ink)}
+.reconnect-button:active{transform:rotate(90deg)}
 @media(max-width:380px){.profile-select{min-width:64px}.player-port-select{min-width:44px;max-width:52px}.mapping-row{grid-template-columns:minmax(78px,.8fr) minmax(138px,1.2fr);gap:6px}.mapping-row span{font-size:11px}.mapping-row select{font-size:11px}}
 """
 css = css_path.read_text(encoding="utf-8")

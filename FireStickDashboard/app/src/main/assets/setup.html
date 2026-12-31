@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Fire Stick Dashboard Setup</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:26px 18px 50px;background:linear-gradient(155deg,#10233a,#08111e 60%);color:#eef5fd;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:650px;margin:auto}
+.brand{font-size:13px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:#8fc5ff}
+h1{font-size:32px;margin:10px 0 8px}
+.lead{color:#afc0d3;line-height:1.6;margin:0 0 24px}
+.card{background:#142236;border:1px solid #2d425d;border-radius:18px;padding:21px;margin:16px 0}
+h2{font-size:19px;margin:0 0 15px}
+label{display:block;font-size:13px;color:#c2d4e7;font-weight:750;margin:17px 0 7px}
+input{width:100%;padding:14px 13px;border-radius:10px;border:1px solid #405874;background:#091524;color:#fff;font-size:15px}
+input:focus{outline:3px solid #477fb8;border-color:#8fc5ff}
+.help{font-size:13px;line-height:1.55;color:#9fb3ca;margin:9px 0}
+.steps{padding-left:20px;color:#c8d8e8;line-height:1.7;font-size:14px}
+button{width:100%;padding:15px;border:0;border-radius:12px;background:linear-gradient(135deg,#458ac8,#2b5e94);color:#fff;font-size:16px;font-weight:850;margin-top:22px}
+button.secondary{background:#263a51;border:1px solid #405976}
+.warning{color:#f1d28e;background:#302a1c;border:1px solid #65522d;padding:13px;border-radius:10px;font-size:13px;line-height:1.5;margin-top:14px}
+.success{display:none;color:#91e1b7;background:#153426;border:1px solid #2e7755;padding:13px;border-radius:10px;font-size:14px;margin-top:15px}
+.error{display:none;color:#ffb9ae;background:#3a211f;border:1px solid #79413c;padding:13px;border-radius:10px;font-size:14px;margin-top:15px}
+a{color:#94caff}
+.footer{font-size:12px;color:#849ab1;text-align:center;margin-top:23px}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand">Fire Stick Dashboard</div>
+  <h1>Set up your dashboard</h1>
+  <p class="lead">Choose the weather location and optionally connect a Google Calendar. Settings are saved directly on your Fire Stick.</p>
+  <form id="settings-form" class="card">
+    <h2>Weather location</h2>
+    <label for="city">City, state or place</label>
+    <input id="city" name="city" value="Portland, OR" maxlength="80" placeholder="Portland, OR" autocomplete="address-level2" required>
+    <p class="help">The dashboard shows tomorrow's high, low, rain chance, sunrise and sunset. You can change this location later.</p>
+    <div style="height:1px;background:#2d425d;margin:22px 0"></div>
+    <h2>Google Calendar (read-only)</h2>
+    <ol class="steps">
+      <li>Open <a href="https://calendar.google.com/" target="_blank" rel="noopener">Google Calendar</a> on your phone or computer.</li>
+      <li>Open Settings, then select the calendar under "Settings for my calendars".</li>
+      <li>Open "Integrate calendar".</li>
+      <li>Copy the "Secret address in iCal format".</li>
+      <li>Paste the complete address below. Do not use the public address.</li>
+    </ol>
+    <label for="calendarUrl">Secret address in iCal format</label>
+    <input id="calendarUrl" name="calendarUrl" type="url" inputmode="url" placeholder="https://calendar.google.com/calendar/ical/…/private…/basic.ics" autocomplete="off" spellcheck="false">
+    <p class="help">This gives the dashboard read-only access to this calendar. It does not let the app create or edit events. Leave blank to disconnect the calendar.</p>
+    <div class="warning">Privacy: Google says this secret address should only be known to you. It works like a password for viewing the calendar. It will be sent over your local Wi-Fi and stored privately on the Fire Stick. Use a trusted home network and never share the link. If it is exposed, reset the secret address in Google Calendar settings.</div>
+    <button type="submit" id="save">Save settings to Fire Stick</button>
+    <div class="success" id="success">Settings saved. Your Fire Stick dashboard will refresh automatically. You can close this page.</div>
+    <div class="error" id="error"></div>
+  </form>
+  <div class="footer">Your calendar link is not uploaded to a third-party server by this app.</div>
+</main>
+<script>
+(function(){
+  const token=new URLSearchParams(location.search).get("key")||"";
+  const form=document.getElementById("settings-form");
+  const save=document.getElementById("save");
+  const success=document.getElementById("success");
+  const error=document.getElementById("error");
+  const urlInput=document.getElementById("calendarUrl");
+  form.addEventListener("submit",async event=>{
+    event.preventDefault();
+    error.style.display="none";success.style.display="none";
+    save.disabled=true;save.textContent="Saving…";
+    try{
+      const body=new URLSearchParams({
+        city:document.getElementById("city").value.trim(),
+        calendarUrl:urlInput.value.trim()
+      });
+      const response=await fetch("/save?key="+encodeURIComponent(token),{
+        method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded;charset=UTF-8"},body
+      });
+      const data=await response.json();
+      if(!response.ok||!data.ok)throw new Error(data.error||"Could not save settings.");
+      success.style.display="block";
+    }catch(err){
+      error.textContent=err.message||"Could not reach the Fire Stick. Make sure your phone is on the same Wi-Fi.";
+      error.style.display="block";
+    }finally{
+      save.disabled=false;save.textContent="Save settings to Fire Stick";
+    }
+  });
+})();
+</script>
+</body>
+</html>

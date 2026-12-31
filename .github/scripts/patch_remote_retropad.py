@@ -33,7 +33,6 @@ replace_once(
         <option value="snes">SNES</option>
         <option value="nes">NES</option>
       </select>
-      <label class="sr-only" for="player-port">RetroArch player port</label>
       <select id="player-port" class="profile-select player-port-select" aria-label="RetroArch player port">
         <option value="1">P1</option><option value="2">P2</option><option value="3">P3</option><option value="4">P4</option>
       </select>
@@ -253,6 +252,12 @@ ui_script = '''  function saveBindings(){
     });
   }
   function applyInputMode(){
+    const touchOption=$('input-mode').querySelector('option[value="touch"]');
+    if(touchOption) touchOption.disabled=state.playerPort!==1;
+    if(state.playerPort!==1 && state.inputMode==='touch'){
+      state.inputMode='network';
+      localStorage.setItem('firepad64-input-mode','network');
+    }
     $('input-mode').value=state.inputMode;
     $('legacy-calibration').classList.toggle('hidden',state.inputMode!=='touch');
   }
@@ -260,6 +265,7 @@ ui_script = '''  function saveBindings(){
   $('player-port').addEventListener('change',()=>{
     state.playerPort=Math.max(1,Math.min(4,Number($('player-port').value)||1));
     localStorage.setItem('firepad64-player-port',String(state.playerPort));
+    applyInputMode();
     state.buttons.clear();
     state.analog={x:0,y:0};
     drawPressed();

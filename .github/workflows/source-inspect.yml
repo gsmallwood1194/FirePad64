@@ -1,4 +1,4 @@
-name: FirePad64 source inspection
+name: FirePad64 source inspection workflow
 on:
   push:
     paths:

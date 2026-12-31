@@ -168,6 +168,13 @@ replace_once(
 
 replace_once(
     js_path,
+    '''    const nx=dx/max, ny=dy/max, threshold=.24;''',
+    '''    let nx=dx/max, ny=dy/max;''',
+    "Make analog axes mutable for dead-zone processing"
+)
+
+replace_once(
+    js_path,
     '''    const next = new Set();
     if (ny < -threshold) next.add('D_UP');
     if (ny > threshold) next.add('D_DOWN');

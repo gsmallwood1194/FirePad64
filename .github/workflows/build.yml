@@ -7,6 +7,7 @@ on:
       - 'FirePad64-iPhoneOnly.zip'
       - '.github/workflows/build.yml'
       - '.github/scripts/patch_controller_profiles.py'
+      - '.github/scripts/patch_remote_retropad.py'
 
 permissions:
   contents: write
@@ -30,6 +31,10 @@ jobs:
         run: unzip -q FirePad64-iPhoneOnly.zip -d unpack
       - name: Apply N64, SNES, and NES controller profiles
         run: python3 .github/scripts/patch_controller_profiles.py unpack/FirePad64-iPhoneOnly/FireTV
+      - name: Enable iPhone RetroPad mapping and player ports
+        run: python3 .github/scripts/patch_remote_retropad.py unpack/FirePad64-iPhoneOnly/FireTV
+      - name: Check patched controller JavaScript syntax
+        run: node --check unpack/FirePad64-iPhoneOnly/FireTV/app/src/main/assets/controller/app.js
       - name: Patch Android resources and NanoHTTPD WebSocket compatibility
         run: |
           python3 - <<'PY'
@@ -57,7 +62,7 @@ jobs:
           values = main / 'res/values'
           values.mkdir(parents=True, exist_ok=True)
           strings = values / 'strings.xml'
-          entry = '  <string name="firepad_accessibility_description">Sends FirePad 64 button touches to the RetroArch on-screen overlay. It does not read screen contents or collect accessibility events.</string>'
+          entry = '  <string name="firepad_accessibility_description">Provides optional touch-overlay input to RetroArch. Network RetroPad sends controller input directly. It does not read screen contents or collect accessibility events.</string>'
           if strings.exists():
               existing = strings.read_text()
               if 'name="firepad_accessibility_description"' not in existing:

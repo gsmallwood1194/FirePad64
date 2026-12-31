@@ -29,30 +29,6 @@ jobs:
           gradle-version: '8.9'
       - name: Unpack source archive
         run: unzip -q FirePad64-iPhoneOnly.zip -d unpack
-      - name: Inspect pairing flow for safe PIN removal
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-          root = Path('unpack/FirePad64-iPhoneOnly/FireTV/app/src/main')
-          for path in sorted(root.rglob('*')):
-              if path.suffix.lower() not in {'.kt', '.java', '.js', '.html', '.xml'}:
-                  continue
-              try:
-                  lines = path.read_text(errors='replace').splitlines()
-              except Exception:
-                  continue
-              hits = [i for i, line in enumerate(lines) if re.search(r'pin|pair(?:ing|ed)?', line, re.I)]
-              if not hits:
-                  continue
-              print('\\n### ' + str(path))
-              shown = set()
-              for i in hits:
-                  for j in range(max(0, i-2), min(len(lines), i+4)):
-                      if j not in shown:
-                          print(f'{j+1}: {lines[j]}')
-                          shown.add(j)
-          PY
       - name: Apply N64, SNES, and NES controller profiles
         run: python3 .github/scripts/patch_controller_profiles.py unpack/FirePad64-iPhoneOnly/FireTV
       - name: Enable iPhone RetroPad mapping and player ports

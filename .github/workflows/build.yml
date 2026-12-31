@@ -29,17 +29,26 @@ jobs:
         run: unzip -q FirePad64-iPhoneOnly.zip -d unpack
       - name: TEMP inspect controller source
         run: |
-          echo '--- SOURCE FILE LIST ---'
-          find unpack/FirePad64-iPhoneOnly/FireTV/app/src/main -type f | sort
-          for f in \\
-            unpack/FirePad64-iPhoneOnly/FireTV/app/src/main/assets/controller/index.html \\
-            unpack/FirePad64-iPhoneOnly/FireTV/app/src/main/assets/controller/app.js \\
-            unpack/FirePad64-iPhoneOnly/FireTV/app/src/main/java/com/firepad64/receiver/ControllerServer.kt \\
-            unpack/FirePad64-iPhoneOnly/FireTV/app/src/main/java/com/firepad64/receiver/InputBridge.kt \\
-            unpack/FirePad64-iPhoneOnly/FireTV/app/src/main/java/com/firepad64/receiver/TouchMap.kt \\
-            unpack/FirePad64-iPhoneOnly/FireTV/app/src/main/java/com/firepad64/receiver/FirePadAccessibilityService.kt; do
-            if [ -f "$f" ]; then echo "--- $f ---"; cat "$f"; fi
-          done
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('unpack/FirePad64-iPhoneOnly/FireTV/app/src/main')
+          files = [
+            'assets/controller/index.html',
+            'assets/controller/app.js',
+            'assets/controller/styles.css',
+            'java/com/firepad64/receiver/ControllerServer.kt',
+            'java/com/firepad64/receiver/InputBridge.kt',
+            'java/com/firepad64/receiver/TouchMap.kt',
+            'java/com/firepad64/receiver/FirePadAccessibilityService.kt',
+          ]
+          for rel in files:
+              path = root / rel
+              print(f'--- {path} ---', flush=True)
+              if path.exists():
+                  print(path.read_text(), flush=True)
+              else:
+                  print('MISSING', flush=True)
+          PY
       - name: Patch Android resources and NanoHTTPD WebSocket compatibility
         run: |
           python3 - <<'PY'

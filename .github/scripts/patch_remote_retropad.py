@@ -935,17 +935,17 @@ regex_replace_once(
     "",
     "Remove pairing-code screen text"
 )
-instruction_pattern = r'(?m)^([ \t]*info\.addView\(label\("1\. Scan the QR code.*\n)'
-instruction_replacement = (
-    r'\1'
-    + '        info.addView(label("PIN-free pairing: any device on this Wi-Fi can connect while FirePad 64 is running. Use a trusted network.", 13f, Color.LTGRAY))\n'
+instruction_pattern = r'(?m)^([ \\t]*info\\.addView\\(label\\("1\\. Scan the QR code.*\\n)'
+activity_source = main_activity_path.read_text(encoding="utf-8")
+instruction_match = re.search(instruction_pattern, activity_source, flags=re.MULTILINE)
+if not instruction_match:
+    raise SystemExit("Could not find receiver setup instructions for pairing notice")
+activity_source = (
+    activity_source[:instruction_match.end()]
+    + '        info.addView(label("PIN-free pairing: any device on this Wi-Fi can connect while FirePad 64 is running. Use a trusted network.", 13f, Color.LTGRAY))\\n'
+    + activity_source[instruction_match.end():]
 )
-regex_replace_once(
-    main_activity_path,
-    instruction_pattern,
-    instruction_replacement,
-    "Display local-network pairing notice"
-)
+main_activity_path.write_text(activity_source, encoding="utf-8")
 
 # The browser PWA no longer requires a query parameter or saved PIN.
 replace_once(

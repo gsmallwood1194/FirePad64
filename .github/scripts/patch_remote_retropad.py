@@ -863,12 +863,12 @@ regex_replace_once(
 )
 replace_once(
     server_path,
-    "    private val pairingCode: String,\\n",
+    "    private val pairingCode: String,\n",
     "",
     "Remove pairing code from receiver constructor"
 )
 server_code = server_path.read_text(encoding="utf-8")
-server_code = server_code.replace("import java.security.SecureRandom\\n", "")
+server_code = server_code.replace("import java.security.SecureRandom\n", "")
 server_code, count = re.subn(
     r'(?m)^[ \t]*fun newPairingCode\(\): String = \(100000 \+ SecureRandom\(\)\.nextInt\(900000\)\)\.toString\(\)[ \t]*\n',
     "",
@@ -880,14 +880,14 @@ server_path.write_text(server_code, encoding="utf-8")
 
 replace_once(
     service_path,
-    "            val pairingCode = PIN ?: ControllerServer.newPairingCode().also { PIN = it }\\n",
+    "            val pairingCode = PIN ?: ControllerServer.newPairingCode().also { PIN = it }\n",
     "",
     "Remove generated pairing code from service startup"
 )
 replace_once(
     service_path,
-    "            server = ControllerServer(applicationContext, pairingCode).also {\\n",
-    "            server = ControllerServer(applicationContext).also {\\n",
+    "            server = ControllerServer(applicationContext, pairingCode).also {\n",
+    "            server = ControllerServer(applicationContext).also {\n",
     "Start receiver without pairing code"
 )
 regex_replace_once(
@@ -925,7 +925,7 @@ regex_replace_once(
 url_line = '        val url = if (ip != null) "http://' + chr(36) + 'ip:' + chr(36) + '{ControllerServer.PORT}/" else null\n'
 regex_replace_once(
     main_activity_path,
-    r'(?m)^[ \t]*val url = if \(ip != null\).*\\n',
+    r'(?m)^[ \t]*val url = if \(ip != null\).*\n',
     url_line,
     "Remove PIN query parameter from QR URL"
 )

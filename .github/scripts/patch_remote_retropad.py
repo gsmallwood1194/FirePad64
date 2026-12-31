@@ -861,9 +861,9 @@ regex_replace_once(
                         }''',
     "Remove PIN validation from WebSocket pairing"
 )
-replace_once(
+regex_replace_once(
     server_path,
-    "    private val pairingCode: String,\n",
+    r'(?m)^[ \t]*private val pairingCode: String,[ \t]*\n',
     "",
     "Remove pairing code from receiver constructor"
 )

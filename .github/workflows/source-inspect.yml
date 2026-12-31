@@ -1,0 +1,36 @@
+name: FirePad64 source inspection
+on:
+  push:
+    paths:
+      - '.github/workflows/source-inspect.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source archive
+        uses: actions/checkout@v4
+      - name: Unpack and print controller source
+        run: |
+          unzip -q FirePad64-iPhoneOnly.zip -d unpack
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path('unpack/FirePad64-iPhoneOnly/FireTV/app/src/main')
+          files = [
+            'assets/controller/index.html',
+            'assets/controller/app.js',
+            'assets/controller/styles.css',
+            'java/com/firepad64/receiver/ControllerServer.kt',
+            'java/com/firepad64/receiver/InputBridge.kt',
+            'java/com/firepad64/receiver/TouchMap.kt',
+            'java/com/firepad64/receiver/FirePadAccessibilityService.kt',
+          ]
+          for rel in files:
+              path = root / rel
+              print(f'--- SOURCE FILE: {rel} ---', flush=True)
+              print(path.read_text() if path.exists() else 'MISSING', flush=True)
+          PY

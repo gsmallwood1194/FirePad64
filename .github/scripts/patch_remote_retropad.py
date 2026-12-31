@@ -495,8 +495,9 @@ object RemoteRetroPad {
     }
 
     init {
-        // One transition per player per tick. RetroArch consumes up to one packet per
-        // player per frame, so coalesce rapid stick updates rather than flooding it.
+        // Batch changed states each tick. RetroArch drains multiple queued packets
+        // per player during its input poll, so simultaneous button changes must arrive
+        // together rather than being serialized one control per frame.
         scheduler.scheduleAtFixedRate({ tick() }, 0L, 17L, TimeUnit.MILLISECONDS)
     }
 
@@ -549,14 +550,18 @@ object RemoteRetroPad {
             val oldValue = sent[key] ?: 0
             val newValue = desired[key] ?: 0
             if (oldValue == newValue) null else key to newValue
-        }
-        // Send releases before presses to avoid a remapped control remaining latched.
-        val change = changes.firstOrNull { it.second == 0 } ?: changes.firstOrNull() ?: return
-        try {
-            sendPacket(user, change.first, change.second)
-            if (change.second == 0) sent.remove(change.first) else sent[change.first] = change.second
-        } catch (error: Exception) {
-            Log.w(TAG, "Could not send Remote RetroPad input", error)
+        }.sortedBy { if (it.second == 0) 0 else 1 }
+        // Send every pending transition in this batch. The RetroArch receiver drains
+        // multiple Remote RetroPad messages per input poll; sending only one transition
+        // per tick can drop quick taps and delay simultaneous button combinations.
+        for ((key, newValue) in changes) {
+            try {
+                sendPacket(user, key, newValue)
+                if (newValue == 0) sent.remove(key) else sent[key] = newValue
+            } catch (error: Exception) {
+                Log.w(TAG, "Could not send Remote RetroPad input", error)
+                break
+            }
         }
     }
 

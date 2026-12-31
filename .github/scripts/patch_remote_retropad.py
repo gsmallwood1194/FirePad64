@@ -830,6 +830,6 @@ nes_css = """
 }
 """
 if "NES profile: large touch-friendly directional joystick" not in css:
-    css_path.write_text(css_path.read_text(encoding="utf-8").rstrip() + "\\n" + nes_css, encoding="utf-8")
+    css_path.write_text(css_path.read_text(encoding="utf-8").rstrip() + "\n" + nes_css, encoding="utf-8")
 
 print("Applied RetroArch Network RetroPad mapping and four-player input.")

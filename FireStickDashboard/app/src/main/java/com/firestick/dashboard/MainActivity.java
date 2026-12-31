@@ -369,8 +369,12 @@ public class MainActivity extends Activity {
             }
         }
 
-        expanded.sort(Comparator.comparingLong(item -> item.optLong("sortKey", 0L) == 0L
-            ? parseJsonTime(item.optString("start")) : item.optLong("sortKey")));
+        Collections.sort(expanded, new Comparator<JSONObject>() {
+            @Override
+            public int compare(JSONObject first, JSONObject second) {
+                return Long.compare(parseJsonTime(first.optString("start")), parseJsonTime(second.optString("start")));
+            }
+        });
         JSONArray result = new JSONArray();
         for (int i = 0; i < Math.min(expanded.size(), 40); i++) result.put(expanded.get(i));
         return result;
@@ -391,7 +395,7 @@ public class MainActivity extends Activity {
             LocalDate date = LocalDate.parse(value, DateTimeFormatter.BASIC_ISO_DATE);
             return date.atStartOfDay(zone);
         }
-        DateTimeFormatter dateTimeFormat = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss", Locale.US);
+        DateTimeFormatter dateTimeFormat = DateTimeFormatter.ofPattern("uuuuMMdd'T'HHmmss", Locale.US);
         String normalized = value.endsWith("Z") ? value.substring(0, value.length() - 1) : value;
         LocalDateTime local = LocalDateTime.parse(normalized, dateTimeFormat);
         if (value.endsWith("Z")) return local.toInstant(ZoneOffset.UTC).atZone(zone);
@@ -410,7 +414,7 @@ public class MainActivity extends Activity {
             int equals = piece.indexOf('=');
             if (equals > 0) values.put(piece.substring(0, equals).toUpperCase(Locale.US), piece.substring(equals + 1));
         }
-        String frequency = values.getOrDefault("FREQ", "");
+        String frequency = values.containsKey("FREQ") ? values.get("FREQ") : "";
         int interval = parsePositiveInt(values.get("INTERVAL"), 1);
         int countLimit = parsePositiveInt(values.get("COUNT"), 1000);
         ZonedDateTime until = null;
